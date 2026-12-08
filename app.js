@@ -86,6 +86,7 @@
       scores,
       step: 1,
       activeMember: members[0].id,
+      devil: null,
     };
   }
 
@@ -105,6 +106,7 @@
       scores: {},
       step: 1,
       activeMember: null,
+      devil: null,
     };
   }
 
@@ -195,7 +197,7 @@
   /* ---------- The decision matrix ---------- */
 
   // Weighted score = Σ(average score × weight) ÷ Σ weights
-  function computeResult() {
+  function computeResult(members = state.members) {
     const criteria = state.criteria;
     const totalWeight = criteria.reduce((sum, c) => sum + c.weight, 0);
 
@@ -203,7 +205,7 @@
       const cells = criteria.map((c) => {
         let sum = 0;
         let count = 0;
-        state.members.forEach((m) => {
+        members.forEach((m) => {
           const value = getScore(m.id, option.id, c.id);
           if (value !== null) {
             sum += value;
@@ -223,7 +225,7 @@
     const ranked = rows.filter((row) => row.complete).sort((a, b) => b.score - a.score);
     ranked.forEach((row) => { row.rank = 1 + ranked.filter((other) => other.score > row.score).length; });
     const winners = ready ? ranked.filter((row) => row.rank === 1) : [];
-    const unfinished = state.members
+    const unfinished = members
       .map((member) => Object.assign({ member }, progress(member)))
       .filter((p) => !p.finished);
 
@@ -397,30 +399,118 @@
     if (add) addItem(add.dataset.add);
   });
 
-  /* ---------- Step 2: Score ---------- */
+  /* ---------- Step 2: Score (blind, one person at a time) ---------- */
+
+  let voteView = "status"; // "status" | "form" | "devil"
+  let pass = null; // who the phone is being passed to
+
+  function memberById(id) {
+    return state.members.find((m) => m.id === id) || null;
+  }
 
   function activeMember() {
-    return state.members.find((m) => m.id === state.activeMember) || state.members[0];
+    return memberById(state.activeMember) || state.members[0];
+  }
+
+  function waitingMembers() {
+    return state.members.filter((m) => !progress(m).finished);
+  }
+
+  // One person's own weighted score for one option, in hundredths (null if not complete).
+  function memberScore(member, option) {
+    const totalWeight = state.criteria.reduce((sum, c) => sum + c.weight, 0);
+    let sum = 0;
+    for (const c of state.criteria) {
+      const value = getScore(member.id, option.id, c.id);
+      if (value === null) return null;
+      sum += value * 100 * c.weight;
+    }
+    return Math.round(sum / totalWeight);
+  }
+
+  // The option this person likes most (by their own scores).
+  function favourite(member) {
+    let best = null;
+    let bestScore = -1;
+    state.options.forEach((o) => {
+      const s = memberScore(member, o);
+      if (s !== null && s > bestScore) {
+        best = o;
+        bestScore = s;
+      }
+    });
+    return best;
+  }
+
+  // When everyone has scored, pick the devil's advocate at random (once).
+  function ensureDevil() {
+    if (waitingMembers().length) return null;
+    if (!state.devil || !memberById(state.devil.memberId)) {
+      const pick = state.members[Math.floor(Math.random() * state.members.length)];
+      state.devil = { memberId: pick.id, text: "", against: null, saved: false };
+      save();
+    }
+    return state.devil;
+  }
+
+  // Results stay hidden until everyone has scored and the devil's advocate has written.
+  function resultsUnlocked() {
+    return waitingMembers().length === 0 &&
+      Boolean(state.devil && state.devil.saved && memberById(state.devil.memberId));
   }
 
   function renderScore() {
-    state.activeMember = activeMember().id;
-    renderMemberTabs();
-    renderScoreForm();
-    updateScoreStatus();
+    $("#vote-status").hidden = voteView !== "status";
+    $("#vote-form").hidden = voteView !== "form";
+    $("#devil-form").hidden = voteView !== "devil";
+    $("#score-nav").hidden = voteView !== "status";
+    if (voteView === "status") renderVoteStatus();
+    if (voteView === "form") {
+      renderScoreForm();
+      updateScoreStatus();
+    }
+    if (voteView === "devil") renderDevilForm();
   }
 
-  function renderMemberTabs() {
-    $("#member-tabs").innerHTML = state.members.map((m) => {
-      const p = progress(m);
-      const active = m.id === state.activeMember;
-      return `
-        <button type="button" class="member-tab${active ? " active" : ""}${p.finished ? " done" : ""}"
-          data-member="${m.id}" aria-pressed="${active}">
-          <span class="member-name">${esc(clean(m.name))}</span>
-          <span class="member-progress">${p.finished ? "✓ Done" : p.done + " of " + p.total}</span>
-        </button>`;
+  function renderVoteStatus() {
+    const waiting = waitingMembers();
+    const count = state.members.length;
+    $("#vote-list").innerHTML = state.members.map((m) => {
+      const name = esc(clean(m.name));
+      return progress(m).finished
+        ? `<span class="member-tab done"><span class="member-name">${name}</span><span class="member-progress">✓ Scored, hidden</span></span>`
+        : `<button type="button" class="member-tab" data-pass="${m.id}"><span class="member-name">${name}</span><span class="member-progress">🔒 Waiting</span></button>`;
     }).join("");
+    $("#vote-summary").textContent = waiting.length
+      ? (count - waiting.length) + " of " + count + " people have scored. Tap a name to pass the phone to that person."
+      : "All " + count + " people have scored. Their scores stay hidden until the result.";
+
+    const button = $("#score-next");
+    delete button.dataset.pass;
+    delete button.dataset.devil;
+    const box = $("#devil-box");
+    const devil = ensureDevil();
+    if (waiting.length) {
+      box.innerHTML = "";
+      button.textContent = "Pass the phone to " + clean(waiting[0].name) + " 🔒";
+      button.dataset.pass = waiting[0].id;
+      return;
+    }
+    const name = clean(memberById(devil.memberId).name);
+    if (!resultsUnlocked()) {
+      box.innerHTML = `<div class="card devil-card">
+          <h3>🎲 Devil's advocate: ${esc(name)}</h3>
+          <p>FairCall picked ${esc(name)} at random. Before the result, ${esc(name)} writes the strongest argument against the option they like most.</p>
+        </div>`;
+      button.textContent = "Pass the phone to " + name + " 🔒";
+      button.dataset.devil = devil.memberId;
+    } else {
+      box.innerHTML = `<div class="card devil-card">
+          <h3>🎲 Devil's advocate: ${esc(name)} ✓</h3>
+          <p>The argument is saved. Everyone reads it with the result.</p>
+        </div>`;
+      button.textContent = "See the result →";
+    }
   }
 
   function renderScoreForm() {
@@ -463,33 +553,80 @@
   function updateScoreStatus() {
     const p = progress(activeMember());
     $("#scoring-progress").textContent = p.finished
-      ? "All " + p.total + " scores done. Thank you!"
+      ? "All " + p.total + " scores done. Tap “Done, hide my scores”."
       : p.done + " of " + p.total + " scores done.";
-    const next = nextUnfinishedMember();
-    const button = $("#score-next");
-    if (next) {
-      button.textContent = "Next person: " + clean(next.name) + " →";
-      button.dataset.member = next.id;
+    $("#score-done").disabled = !p.finished;
+  }
+
+  function renderDevilForm() {
+    const member = memberById(state.devil.memberId);
+    const top = favourite(member);
+    $("#devil-name").textContent = clean(member.name);
+    $("#devil-top").textContent = top ? clean(top.name) : "";
+    $("#devil-text").value = state.devil.text || "";
+    updateDevilSave();
+  }
+
+  function updateDevilSave() {
+    $("#devil-save").disabled = clean($("#devil-text").value).length < 15;
+  }
+
+  // The full-screen "Pass the phone to …" screen
+  function openPass(kind, memberId) {
+    const member = memberById(memberId);
+    if (!member) return;
+    pass = { kind, memberId };
+    const name = clean(member.name);
+    $("#pass-name").textContent = name;
+    $("#pass-note").textContent = kind === "devil"
+      ? name + ", you are the devil's advocate. Only you should look at the screen now."
+      : "Only " + name + " should look at the screen now.";
+    $("#pass-go").textContent = "I'm " + name + ", start";
+    $("#vote-form").hidden = true;
+    $("#devil-form").hidden = true;
+    $("#score-form").innerHTML = "";
+    $("#pass-screen").hidden = false;
+    document.body.classList.add("locked");
+    $("#pass-go").focus();
+  }
+
+  function closePass() {
+    $("#pass-screen").hidden = true;
+    document.body.classList.remove("locked");
+    pass = null;
+  }
+
+  function cancelPass() {
+    closePass();
+    voteView = "status";
+    renderScore();
+  }
+
+  $("#pass-go").addEventListener("click", () => {
+    if (!pass) return;
+    const current = pass;
+    closePass();
+    if (current.kind === "devil") {
+      voteView = "devil";
     } else {
-      button.textContent = "See the result →";
-      delete button.dataset.member;
+      state.activeMember = current.memberId;
+      save();
+      voteView = "form";
     }
-  }
+    renderScore();
+    window.scrollTo(0, 0);
+    $("#title-2").focus({ preventScroll: true });
+  });
 
-  function selectMember(id) {
-    state.activeMember = id;
-    save();
-    renderMemberTabs();
-    renderScoreForm();
-    updateScoreStatus();
-  }
+  $("#pass-cancel").addEventListener("click", cancelPass);
 
-  $("#member-tabs").addEventListener("click", (event) => {
-    const tab = event.target.closest("[data-member]");
-    if (!tab) return;
-    const id = tab.dataset.member;
-    selectMember(id);
-    $('#member-tabs [data-member="' + id + '"]').focus();
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("#pass-screen").hidden) cancelPass();
+  });
+
+  $("#vote-list").addEventListener("click", (event) => {
+    const tab = event.target.closest("[data-pass]");
+    if (tab) openPass("score", tab.dataset.pass);
   });
 
   $("#score-form").addEventListener("change", (event) => {
@@ -497,19 +634,42 @@
     if (!input.dataset.option) return;
     setScore(state.activeMember, input.dataset.option, input.dataset.criterion, Number(input.value));
     save();
-    renderMemberTabs();
     updateScoreStatus();
   });
 
-  $("#score-next").addEventListener("click", () => {
-    const id = $("#score-next").dataset.member;
-    if (!id) {
-      goTo(3);
+  $("#score-done").addEventListener("click", () => {
+    if (!progress(activeMember()).finished) return;
+    const next = nextUnfinishedMember();
+    voteView = "status";
+    renderScore();
+    if (next) {
+      openPass("score", next.id);
       return;
     }
-    selectMember(id);
-    $("#who").scrollIntoView({ behavior: "smooth", block: "start" });
-    $('#member-tabs [data-member="' + id + '"]').focus({ preventScroll: true });
+    const devil = ensureDevil();
+    if (devil && !devil.saved) openPass("devil", devil.memberId);
+  });
+
+  $("#devil-text").addEventListener("input", updateDevilSave);
+
+  $("#devil-save").addEventListener("click", () => {
+    const text = clean($("#devil-text").value);
+    if (text.length < 15 || !state.devil) return;
+    const top = favourite(memberById(state.devil.memberId));
+    state.devil.text = text;
+    state.devil.against = top ? top.id : null;
+    state.devil.saved = true;
+    save();
+    voteView = "status";
+    renderScore();
+    window.scrollTo(0, 0);
+  });
+
+  $("#score-next").addEventListener("click", () => {
+    const button = $("#score-next");
+    if (button.dataset.pass) openPass("score", button.dataset.pass);
+    else if (button.dataset.devil) openPass("devil", button.dataset.devil);
+    else goTo(3);
   });
 
   /* ---------- Step 3: Result ---------- */
@@ -535,6 +695,11 @@
     }
 
     $("#winner-box").innerHTML = winnerHtml(result);
+    $("#fair-warnings").innerHTML = fairnessWarnings(result).map((w) => `<p class="fair-warning">${esc(w)}</p>`).join("");
+    $("#devil-note").innerHTML = devilNoteHtml();
+    $("#voice-hint").textContent = "Each bar is one person's own weighted score (1 to 5). Every person counts the same: 1/" +
+      state.members.length + " of the result.";
+    $("#voice-bars").innerHTML = voiceBarsHtml(result);
 
     // The matrix: criteria in rows, options in columns, weighted score at the bottom.
     const head = '<thead><tr><th scope="col">Criterion</th>' +
@@ -558,6 +723,68 @@
         .join(" + ");
       return `<li${winClass(row)}><strong>${esc(clean(row.option.name))}</strong> = (${terms}) ÷ <span class="nowrap">(${weights})</span> = ` +
         `<span class="nowrap">${fmt(row.weightedSum)} ÷ ${result.totalWeight}</span> = <strong>${fmt(row.score)}</strong></li>`;
+    }).join("");
+  }
+
+  // Warnings appear only when they are true.
+  function fairnessWarnings(result) {
+    const list = [];
+    if (!result.ready || !result.winners.length) return list;
+    const members = state.members;
+
+    // Groupthink: everyone likes the same option most, and their scores barely differ (max 1 point apart).
+    const tops = members.map(favourite);
+    const sameTop = members.length > 1 && tops.every((o) => o && o.id === tops[0].id);
+    let narrow = true;
+    state.options.forEach((o) => state.criteria.forEach((c) => {
+      const values = members.map((m) => getScore(m.id, o.id, c.id)).filter((v) => v !== null);
+      if (values.length && Math.max(...values) - Math.min(...values) > 1) narrow = false;
+    }));
+    if (sameTop && narrow) list.push("⚠️ Possible groupthink: read the devil's advocate argument out loud before you decide.");
+
+    // One voice decides: leaving out one single person changes the winner.
+    const winnerKey = result.winners.map((w) => w.option.id).sort().join();
+    const oneVoice = members.length > 1 && members.some((m) => {
+      const without = computeResult(members.filter((x) => x !== m));
+      return without.winners.map((w) => w.option.id).sort().join() !== winnerKey;
+    });
+    if (oneVoice) list.push("⚠️ One person's votes decide this. Talk before you finalise.");
+
+    // Close call: the top two are within 5%.
+    const first = result.ranked[0];
+    const second = result.ranked[1];
+    if (first && second && first.score > 0 && (first.score - second.score) / first.score <= 0.05) {
+      list.push("⚖️ Too close to call. Add a criterion or collect more evidence.");
+    }
+    return list;
+  }
+
+  function devilNoteHtml() {
+    const devil = state.devil;
+    const member = devil && memberById(devil.memberId);
+    if (!devil || !devil.saved || !member) return "";
+    const against = state.options.find((o) => o.id === devil.against);
+    return `<div class="card devil-card">
+      <h3>🎲 Devil's advocate: ${esc(clean(member.name))}</h3>
+      <p class="hint">The strongest argument against ${against ? esc(clean(against.name)) : "their favourite option"}:</p>
+      <blockquote>“${esc(devil.text)}”</blockquote>
+    </div>`;
+  }
+
+  // A small bar per person under each option
+  function voiceBarsHtml(result) {
+    return result.rows.map((row) => {
+      const bars = state.members.map((m) => {
+        const s = memberScore(m, row.option);
+        const width = s === null ? 0 : Math.round(s / 5);
+        return `<div class="voice-row">
+          <span class="voice-name">${esc(clean(m.name))}</span>
+          <span class="voice-track"><span class="voice-bar" style="width:${width}%"></span></span>
+          <span class="voice-val">${s === null ? "–" : fmt(s)}</span>
+        </div>`;
+      }).join("");
+      const win = result.winners.includes(row);
+      return `<div class="voice-option${win ? " win" : ""}"><h4>${esc(clean(row.option.name))}${win ? " ✓" : ""}</h4>${bars}</div>`;
     }).join("");
   }
 
@@ -617,7 +844,16 @@
     }
     const byWeight = state.criteria.slice().sort((a, b) => b.weight - a.weight);
     lines.push("- Weights (3 = very important): " + byWeight.map((c) => clean(c.name) + " " + c.weight).join(", ") + ".");
+    lines.push("- Everyone scored alone, one at a time, without seeing other scores.");
     lines.push("- Everyone's scores counted the same.");
+    const devil = state.devil;
+    if (devil && devil.saved && memberById(devil.memberId)) {
+      const against = state.options.find((o) => o.id === devil.against);
+      lines.push("- Devil's advocate: " + clean(memberById(devil.memberId).name) +
+        " argued against " + (against ? clean(against.name) : "their favourite") + ".");
+    }
+    const warnings = fairnessWarnings(result);
+    if (warnings.length) lines.push("", ...warnings);
     lines.push("", "Do you see a problem? Please write it here. Every voice counts.");
     return lines.join("\n");
   }
@@ -679,16 +915,21 @@
 
   /* ---------- Moving between steps ---------- */
 
-  function goTo(step) {
+  function goTo(step, moveFocus = true) {
     if (step > 1) {
       const check = validateFrame();
       if (!check.ok) {
-        showStep(1);
-        showFrameErrors(check, true);
+        showStep(1, moveFocus);
+        showFrameErrors(check, moveFocus);
         return;
       }
     }
-    showStep(step);
+    // Results stay hidden until everyone has scored and the devil's advocate has written.
+    if (step > 2 && !resultsUnlocked()) {
+      showStep(2, moveFocus);
+      return;
+    }
+    showStep(step, moveFocus);
   }
 
   function showStep(step, moveFocus = true) {
@@ -706,7 +947,11 @@
       renderFrame();
       showFrameErrors({ ok: true }, false);
     }
-    if (step === 2) renderScore();
+    closePass();
+    if (step === 2) {
+      voteView = "status";
+      renderScore();
+    }
     if (step === 3) renderResult();
     if (step === 4) renderCard();
     save();
@@ -740,6 +985,5 @@
 
   /* ---------- Start ---------- */
 
-  const firstStep = [1, 2, 3, 4].includes(state.step) ? state.step : 1;
-  showStep(firstStep > 1 && !validateFrame().ok ? 1 : firstStep, false);
+  goTo([1, 2, 3, 4].includes(state.step) ? state.step : 1, false);
 })();

@@ -989,3 +989,164 @@ input[type="text"].invalid {
 @media (max-width: 640px) {
   .smart-tiles { grid-template-columns: 1fr; }
 }
+
+/* ---------- Blind voting: pass the phone ---------- */
+
+body.locked { overflow: hidden; }
+
+.pass-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--accent);
+  color: #fff;
+  text-align: center;
+}
+
+.pass-inner {
+  width: 100%;
+  max-width: 420px;
+}
+
+.pass-lock {
+  font-size: 64px;
+  line-height: 1;
+}
+
+.pass-screen h2 {
+  margin-top: 14px;
+  font-size: 28px;
+}
+
+.pass-screen p {
+  margin-top: 10px;
+  font-size: 17px;
+}
+
+.pass-screen .primary {
+  width: 100%;
+  margin-top: 26px;
+  border-color: #fff;
+  background: #fff;
+  color: var(--accent);
+  font-size: 18px;
+}
+
+.pass-screen .primary:hover { background: var(--accent-soft); }
+
+.pass-screen .link-btn {
+  margin-top: 10px;
+  color: #fff;
+}
+
+.pass-screen .link-btn:hover { background: rgba(255, 255, 255, 0.15); }
+
+.wide-btn {
+  width: 100%;
+  margin-top: 14px;
+}
+
+/* ---------- Devil's advocate ---------- */
+
+.devil-card {
+  border-color: #e3c6ec;
+  background: #fbf5fd;
+}
+
+.devil-card p { margin-top: 6px; }
+
+.devil-card blockquote {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-left: 4px solid #9b4cb3;
+  border-radius: 8px;
+  background: #fff;
+  font-style: italic;
+}
+
+#devil-text {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+#devil-text:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+/* ---------- Fairness warnings and voice bars ---------- */
+
+.fair-warning {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--warn-line);
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.voice-bars { margin-top: 8px; }
+
+.voice-option {
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.voice-option:first-child { border-top: 0; }
+
+.voice-option h4 {
+  margin-bottom: 6px;
+  font-size: 15px;
+}
+
+.voice-option.win h4 { color: var(--win); }
+
+.voice-row {
+  display: grid;
+  grid-template-columns: 64px 1fr 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+
+.voice-name {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voice-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.voice-bar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.voice-option.win .voice-bar { background: var(--win); }
+
+.voice-val {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}

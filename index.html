@@ -98,10 +98,10 @@
       </div>
     </section>
 
-    <!-- Step 2: Score -->
+    <!-- Step 2: Score (blind, one person at a time) -->
     <section id="screen-2" class="screen" aria-labelledby="title-2" hidden>
       <h2 id="title-2" tabindex="-1">Step 2. Score</h2>
-      <p class="intro">Each person scores every option from 1 to 5, one criterion at a time.</p>
+      <p class="intro">Each person scores alone, one at a time. Nobody sees earlier scores.</p>
 
       <ol class="scale-legend" aria-label="What the scores mean">
         <li><b>1</b>very bad</li>
@@ -112,23 +112,42 @@
       </ol>
       <p class="hint">A high score always means “good for our team”. Example: if an option is cheap, give it a high score for Cost.</p>
 
-      <div class="tip">
-        <p><strong>Fair play:</strong> Score alone first. Do not look at other people's scores. Then the loudest voice does not decide.</p>
-        <p>Not in the same room? Ask each person to send you their scores in a private message.</p>
+      <!-- Who has scored (no scores shown) -->
+      <div id="vote-status">
+        <div class="tip">
+          <p><strong>Blind voting:</strong> Pass the phone to one person at a time. When they finish, their scores are hidden. Then the loudest voice does not decide.</p>
+        </div>
+        <div class="card">
+          <h3>Who has scored?</h3>
+          <div id="vote-list" class="member-tabs"></div>
+          <p id="vote-summary" class="hint"></p>
+        </div>
+        <div id="devil-box"></div>
       </div>
 
-      <div class="card" id="who">
-        <h3 id="who-title">Who is scoring?</h3>
-        <div id="member-tabs" class="member-tabs" role="group" aria-labelledby="who-title"></div>
+      <!-- One person scoring -->
+      <div id="vote-form" hidden>
+        <div class="scoring-head">
+          <h3>🔒 Now scoring: <span id="scoring-name"></span></h3>
+          <p id="scoring-progress" class="muted"></p>
+        </div>
+        <div id="score-form"></div>
+        <button type="button" class="primary wide-btn" id="score-done" disabled>Done, hide my scores</button>
       </div>
 
-      <div class="scoring-head">
-        <h3>Now scoring: <span id="scoring-name"></span></h3>
-        <p id="scoring-progress" class="muted"></p>
+      <!-- Devil's advocate writing -->
+      <div id="devil-form" hidden>
+        <div class="card devil-card">
+          <h3>🎲 <span id="devil-name"></span>, you are the devil's advocate</h3>
+          <p>You like <strong id="devil-top"></strong> most. Write the strongest argument against it.</p>
+          <label class="sub-label" for="devil-text">Your argument</label>
+          <textarea id="devil-text" rows="4" maxlength="300" placeholder="For example: It is risky because…"></textarea>
+          <p class="hint">At least 15 characters. Everyone reads it with the result.</p>
+          <button type="button" class="primary wide-btn" id="devil-save" disabled>Save my argument</button>
+        </div>
       </div>
-      <div id="score-form"></div>
 
-      <div class="nav-row">
+      <div class="nav-row" id="score-nav">
         <button type="button" class="secondary" data-go="1">← Back</button>
         <button type="button" class="primary" id="score-next">See the result →</button>
       </div>
@@ -141,6 +160,8 @@
 
       <div id="result-warning" class="warning" hidden></div>
       <div id="winner-box"></div>
+      <div id="fair-warnings"></div>
+      <div id="devil-note"></div>
 
       <div class="card">
         <h3 id="matrix-title">Decision matrix</h3>
@@ -153,6 +174,12 @@
           <p class="hint">Σ means “add up”. Multiply each average by its weight. Add the results. Divide by the sum of the weights. Numbers are rounded to 2 decimals.</p>
           <ul id="workings" class="workings"></ul>
         </div>
+      </div>
+
+      <div class="card">
+        <h3>Every voice counts the same</h3>
+        <p class="hint" id="voice-hint"></p>
+        <div id="voice-bars" class="voice-bars"></div>
       </div>
 
       <div class="nav-row">
@@ -171,6 +198,17 @@
         <span></span>
       </div>
     </section>
+
+    <!-- Full-screen "Pass the phone" screen for blind voting -->
+    <div id="pass-screen" class="pass-screen" role="dialog" aria-modal="true" aria-labelledby="pass-title" hidden>
+      <div class="pass-inner">
+        <div class="pass-lock" aria-hidden="true">🔒</div>
+        <h2 id="pass-title">Pass the phone to <span id="pass-name"></span> 🔒</h2>
+        <p id="pass-note"></p>
+        <button type="button" class="primary" id="pass-go">Start</button>
+        <button type="button" class="link-btn" id="pass-cancel">Not now</button>
+      </div>
+    </div>
   </main>
 
   <!-- "I'm giving feedback": the zero-text feedback card -->
