@@ -21,7 +21,7 @@ https://deal7.github.io/hackathon-ibc2026-apex/
 
 ## Built with
 
-Claude Code, GitHub Pages (no APIs)
+Claude Code, GitHub Pages
 
 ## Team
 
