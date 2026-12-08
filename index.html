@@ -58,6 +58,11 @@
       <h2 id="title-0" tabindex="-1">Step 1. What kind of decision is this?</h2>
       <p class="intro">Not every decision needs a vote. Choose the type first.</p>
 
+      <div class="example-row">
+        <button type="button" class="secondary" id="load-example">Load example</button>
+        <span class="hint">See a finished decision, with a warning.</span>
+      </div>
+
       <div class="card">
         <h3>What kind of decision is this?</h3>
         <div class="choices" role="radiogroup" aria-label="What kind of decision is this?">
@@ -251,6 +256,18 @@
         <div id="voice-bars" class="voice-bars"></div>
       </div>
 
+      <div class="card guard-card" id="guard">
+        <h3>🛡️ Before the card: set a review</h3>
+        <p class="guard-line">This protects us from escalation of commitment: continuing only because we already invested.</p>
+        <label class="sub-label" for="review-date">Review date</label>
+        <input id="review-date" class="guard-input" type="date">
+        <p class="hint">On this date, the team checks if the decision still works.</p>
+        <label class="sub-label" for="stop-signal">We stop or change if…</label>
+        <input id="stop-signal" class="guard-input" type="text" maxlength="120" autocomplete="off"
+          placeholder="e.g. we have fewer than 20 paying customers after 3 months">
+        <div id="guard-errors" class="errors" role="alert" hidden></div>
+      </div>
+
       <div class="nav-row">
         <button type="button" class="secondary" data-go="2">← Back</button>
         <button type="button" class="primary" data-go="4">Next: Decision card →</button>
@@ -260,7 +277,7 @@
     <!-- Step 5: Decision card -->
     <section id="screen-4" class="screen" aria-labelledby="title-4" hidden>
       <h2 id="title-4" tabindex="-1">Step 5. Decision card</h2>
-      <p class="intro">Copy this message. Paste it into your group chat.</p>
+      <p class="intro">Copy this card. Paste it into your group chat.</p>
       <div id="card-box"></div>
       <div class="nav-row">
         <button type="button" class="secondary" data-go="3">← Back</button>
@@ -324,7 +341,8 @@
   </section>
 
   <footer class="wrap footer">
-    <p>FairCall v1. Your data is saved only in this browser. Nothing is sent over the internet.</p>
+    <p class="course-line"><strong>Course model inside:</strong> decision matrix + expected value + devil's advocate + escalation guard. All data in this app is invented example data.</p>
+    <p>Your data is saved only in this browser. Nothing is sent over the internet.</p>
   </footer>
 
   <script src="app.js"></script>

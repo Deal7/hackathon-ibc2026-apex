@@ -264,7 +264,8 @@ h2:focus { outline: none; }
 
 /* ---------- Text fields ---------- */
 
-input[type="text"] {
+input[type="text"],
+input[type="date"] {
   width: 100%;
   min-height: 46px;
   padding: 10px 12px;
@@ -276,13 +277,15 @@ input[type="text"] {
 
 input[type="text"]::placeholder { color: #8b93a6; }
 
-input[type="text"]:focus {
+input[type="text"]:focus,
+input[type="date"]:focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
 
-input[type="text"].invalid {
+input[type="text"].invalid,
+input[type="date"].invalid {
   border-color: var(--error);
   background: var(--error-soft);
 }
@@ -1275,3 +1278,41 @@ body.locked { overflow: hidden; }
   padding-top: 14px;
   border-top: 1px dashed var(--line);
 }
+
+/* ---------- Load example, escalation guard, footer ---------- */
+
+.example-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 14px 0;
+}
+
+.guard-card { border-color: var(--warn-line); }
+
+.guard-line {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 700;
+}
+
+.guard-input { margin-top: 6px; }
+
+input[type="date"] {
+  color: var(--text);
+  font-family: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.course-line {
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.copy-row .secondary { margin-left: auto; }

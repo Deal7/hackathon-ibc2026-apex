@@ -17,6 +17,9 @@
   const KINDS = ["routine", "new"];
   const KNOWLEDGE = ["certainty", "risk", "uncertainty"];
   const TEST_TIP = "🧪 Start with a small, reversible test, not the full plan.";
+  const EXAMPLE_VERSION = 3; // change this when the example changes, so old saved copies are replaced
+  const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -50,6 +53,31 @@
     return names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
   }
 
+  // Dates are kept as "YYYY-MM-DD" in local time.
+  function isoDate(date) {
+    return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" +
+      String(date.getDate()).padStart(2, "0");
+  }
+
+  function daysFromToday(days) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() + days);
+    return isoDate(d);
+  }
+
+  function parseDate(text) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || ""));
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12);
+    return isoDate(d) === m[0] ? d : null;
+  }
+
+  function niceDate(text) {
+    const d = parseDate(text);
+    return d ? DAYS[d.getDay()] + " " + d.getDate() + " " + MONTHS[d.getMonth()] + " " + d.getFullYear() : "";
+  }
+
   /* ---------- Data ---------- */
 
   function exampleState() {
@@ -66,9 +94,10 @@
     const members = ["Ana", "Ben", "Chen", "Dalia", "Emre"].map((name, i) => ({ id: "m" + (i + 1), name }));
 
     // Invented scores. Each list is: Ana, Ben, Chen, Dalia, Emre.
+    // They are chosen so the example shows two warnings: a close call, and one voice (Ana) that decides.
     const invented = {
-      o1: { c1: [5, 5, 4, 5, 4], c2: [4, 5, 4, 5, 4], c3: [1, 2, 2, 1, 2] }, // Latvia: cheap and fast, small market
-      o2: { c1: [4, 3, 4, 4, 4], c2: [3, 4, 3, 4, 3], c3: [4, 4, 5, 4, 4] }, // Poland: good at everything
+      o1: { c1: [5, 4, 4, 4, 4], c2: [4, 5, 4, 3, 3], c3: [1, 1, 1, 1, 2] }, // Latvia: cheap and fast, small market
+      o2: { c1: [4, 4, 4, 4, 4], c2: [3, 4, 5, 4, 5], c3: [4, 4, 5, 5, 4] }, // Poland: good at everything
       o3: { c1: [2, 1, 2, 2, 2], c2: [2, 2, 3, 2, 2], c3: [5, 5, 5, 4, 5] }, // Germany: big market, costly and slow
     };
     const scores = {};
@@ -82,6 +111,7 @@
 
     return {
       isExample: true,
+      exampleVersion: EXAMPLE_VERSION,
       kind: "new",
       knowledge: "risk",
       rule: { who: "", what: "", when: "" },
@@ -90,9 +120,16 @@
       criteria,
       members,
       scores,
-      step: 0,
+      step: 3,
       activeMember: members[0].id,
-      devil: null,
+      // Ben was the devil's advocate. With the chances, Ben likes Latvia most.
+      devil: {
+        memberId: "m2",
+        text: "Latvia's market is small. Even if the launch works, we may grow too slowly.",
+        against: "o1",
+        saved: true,
+      },
+      guard: { review: daysFromToday(14), stop: "we have fewer than 20 paying customers after 3 months" },
     };
   }
 
@@ -117,6 +154,7 @@
       step: 0,
       activeMember: null,
       devil: null,
+      guard: { review: "", stop: "" },
     };
   }
 
@@ -134,14 +172,21 @@
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (isValidState(saved)) {
-        // The old example had no decision type: load the new example instead.
-        if (!("kind" in saved) && saved.isExample) return exampleState();
+        // An example saved by an older version: load the new example instead.
+        if (saved.isExample && saved.exampleVersion !== EXAMPLE_VERSION) return firstVisit();
         return upgrade(saved);
       }
     } catch (err) {
       // No saved data, or the browser blocks storage. Use the example.
     }
-    return exampleState();
+    return firstVisit();
+  }
+
+  // A first visit shows the example on the first screen ("Load example" jumps to its Result).
+  function firstVisit() {
+    const s = exampleState();
+    s.step = 0;
+    return s;
   }
 
   // Fill in fields that older saved data does not have.
@@ -154,6 +199,8 @@
     s.options.forEach((o) => {
       if (!Number.isInteger(o.chance) || o.chance < 10 || o.chance > 90) o.chance = 50;
     });
+    const guard = s.guard && typeof s.guard === "object" ? s.guard : {};
+    s.guard = { review: String(guard.review || ""), stop: String(guard.stop || "") };
     return s;
   }
 
@@ -565,12 +612,13 @@
     return Math.round(sum / totalWeight);
   }
 
-  // The option this person likes most (by their own scores).
+  // The option this person likes most: by their own scores (under Risk: their own score × chance).
   function favourite(member) {
     let best = null;
     let bestScore = -1;
     state.options.forEach((o) => {
-      const s = memberScore(member, o);
+      const own = memberScore(member, o);
+      const s = own !== null && isRisk() ? Math.round((own * o.chance) / 100) : own;
       if (s !== null && s > bestScore) {
         best = o;
         bestScore = s;
@@ -842,6 +890,7 @@
       state.members.length + " of the result." +
       (result.risk ? " The winner is the highest expected value (weighted score × chance)." : "");
     $("#voice-bars").innerHTML = voiceBarsHtml(result);
+    renderGuard();
 
     // The matrix: criteria in rows, options in columns, weighted score at the bottom.
     const head = '<thead><tr><th scope="col">Criterion</th>' +
@@ -971,58 +1020,117 @@
     </div>`;
   }
 
+  /* ---------- Escalation guard (needed before the card) ---------- */
+
+  function renderGuard() {
+    if (!parseDate(state.guard.review)) {
+      state.guard.review = daysFromToday(14); // default: two weeks from today
+      save();
+    }
+    $("#review-date").value = state.guard.review;
+    $("#review-date").min = daysFromToday(0);
+    $("#stop-signal").value = state.guard.stop;
+    showGuardErrors({ ok: true }, false);
+  }
+
+  function validateGuard() {
+    const errors = [];
+    const invalid = [];
+    const review = parseDate(state.guard.review);
+    if (!review) {
+      errors.push("Choose a review date.");
+      invalid.push("#review-date");
+    } else if (state.guard.review < daysFromToday(0)) {
+      errors.push("The review date cannot be in the past.");
+      invalid.push("#review-date");
+    }
+    if (clean(state.guard.stop).length < 5) {
+      errors.push("Write when you will stop or change the plan.");
+      invalid.push("#stop-signal");
+    }
+    return { ok: errors.length === 0, errors, invalid };
+  }
+
+  function showGuardErrors(check, moveFocus) {
+    const box = $("#guard-errors");
+    $$(".guard-input").forEach((el) => {
+      el.classList.remove("invalid");
+      el.removeAttribute("aria-invalid");
+    });
+    if (check.ok) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    box.innerHTML = "<strong>Before the card:</strong><ul>" +
+      check.errors.map((text) => "<li>" + esc(text) + "</li>").join("") + "</ul>";
+    box.hidden = false;
+    check.invalid.forEach((sel) => {
+      $(sel).classList.add("invalid");
+      $(sel).setAttribute("aria-invalid", "true");
+    });
+    if (moveFocus) {
+      $(check.invalid[0]).focus({ preventScroll: true });
+      $("#guard").scrollIntoView({ block: "start" });
+    }
+  }
+
+  $("#guard").addEventListener("input", (event) => {
+    if (event.target.id === "review-date") state.guard.review = event.target.value;
+    else if (event.target.id === "stop-signal") state.guard.stop = event.target.value;
+    else return;
+    save();
+    if (!$("#guard-errors").hidden) showGuardErrors(validateGuard(), false);
+  });
+
   /* ---------- Step 5: Decision card ---------- */
 
+  function oneDecimal(hundredths) {
+    return (Math.round(hundredths / 10) / 10).toFixed(1);
+  }
+
+  function endSentence(text) {
+    const t = clean(text);
+    return /[.!?…]$/.test(t) ? t : t + ".";
+  }
+
+  // "we stop or change if [stop signal]": no double "if", no end dot,
+  // and a small first letter for common sentence starters (names keep their capital).
+  function stopSignal(text) {
+    return clean(text)
+      .replace(/^(we\s+)?(stop\s+or\s+change\s+)?if\s+/i, "")
+      .replace(/[.!]+$/, "")
+      .replace(/^(We|Our|The|A|An|There|It|They|Fewer|Less|More|No|Nobody|Only|Most|Any|Sales|Customers|Users)\b/,
+        (word) => word.toLowerCase());
+  }
+
   function cardText(result) {
-    const count = state.members.length;
-    const lines = [];
-    if (state.isExample) lines.push("(Example data – not a real decision)", "");
-    lines.push("FairCall result");
-    lines.push("Question: " + clean(state.question));
-    if (result.winners.length > 1) {
-      const names = joinNames(result.winners.map((row) => clean(row.option.name)));
-      lines.push("Result: a tie between " + names + " (" + (result.risk ? "expected value " : "") +
-        fmt(result.winners[0].value) + " each).");
-      lines.push("Next step: let's talk and choose one of them.");
-    } else {
-      const w = result.winners[0];
-      lines.push("Our choice: " + clean(w.option.name) + (result.risk
-        ? " (expected value " + fmt(w.ev) + " = " + fmt(w.score) + " × " + w.chance + "% chance)"
-        : " (" + fmt(w.score) + " out of 5)"));
-    }
-    lines.push("", "All options:");
-    result.ranked.forEach((row) => lines.push(row.rank + ". " + clean(row.option.name) + " – " + (result.risk
-      ? "expected value " + fmt(row.ev) + " (" + fmt(row.score) + " × " + row.chance + "%)"
-      : fmt(row.score))));
-    lines.push("", "How we decided:");
-    lines.push("- Type: a new and big decision (nonprogrammed). " + {
-      certainty: "We know what will happen, so the highest weighted score wins.",
-      risk: "We can estimate the chances, so the highest expected value (weighted score × chance) wins.",
-      uncertainty: "We can't estimate the chances.",
-    }[state.knowledge]);
-    if (result.unfinished.length === 0) {
-      lines.push(count === 2
-        ? "- Both of us scored every option from 1 to 5."
-        : "- All " + count + " of us scored every option from 1 to 5.");
-    } else {
-      lines.push("- " + (count - result.unfinished.length) + " of " + count + " people finished scoring (1 to 5).");
-      lines.push("- Not finished yet: " + joinNames(result.unfinished.map((p) => clean(p.member.name))) +
-        ". The result can still change.");
-    }
-    const byWeight = state.criteria.slice().sort((a, b) => b.weight - a.weight);
-    lines.push("- Weights (3 = very important): " + byWeight.map((c) => clean(c.name) + " " + c.weight).join(", ") + ".");
-    lines.push("- Everyone scored alone, one at a time, without seeing other scores.");
-    lines.push("- Everyone's scores counted the same.");
+    const name = (row) => clean(row.option.name);
+    const top = result.winners;
+    const tie = top.length > 1;
+    const second = result.ranked.find((row) => !top.includes(row));
+    const topCriteria = state.criteria
+      .map((c, i) => ({ c, i }))
+      .sort((a, b) => b.c.weight - a.c.weight || a.i - b.i)
+      .slice(0, 2)
+      .map((x) => clean(x.c.name));
+    const value = (row) => (result.risk ? "expected value " + oneDecimal(row.ev) : oneDecimal(row.score));
+    const w = top[0];
+    const why = result.risk
+      ? (tie ? "the same highest expected value" : "highest expected value") +
+        " (" + oneDecimal(w.score) + "/5 × " + w.chance + "% chance = " + oneDecimal(w.ev) + ")"
+      : (tie ? "the same highest score" : "highest score") + " (" + oneDecimal(w.score) + "/5)";
     const devil = state.devil;
-    if (devil && devil.saved && memberById(devil.memberId)) {
-      const against = state.options.find((o) => o.id === devil.against);
-      lines.push("- Devil's advocate: " + clean(memberById(devil.memberId).name) +
-        " argued against " + (against ? clean(against.name) : "their favourite") + ".");
-    }
-    const warnings = fairnessWarnings(result);
-    if (warnings.length) lines.push("", ...warnings);
-    if (state.knowledge === "uncertainty") lines.push("", TEST_TIP);
-    lines.push("", "Do you see a problem? Please write it here. Every voice counts.");
+
+    const lines = [];
+    lines.push("✅ DECISION: " + clean(state.question) + " → " +
+      (tie ? joinNames(top.map(name)).replace(/ and ([^,]*)$/, " or $1") + " (a tie: we talk and choose one)." : name(w) + "."));
+    lines.push("WHY: " + why + " on " + joinNames(topCriteria) + "." +
+      (second ? " Second: " + name(second) + " (" + value(second) + ")." : ""));
+    lines.push("HOW: " + state.members.length + " members scored privately. Every vote counted equally.");
+    if (devil && devil.saved) lines.push("RISK WE ACCEPT: " + endSentence(devil.text));
+    lines.push("REVIEW: " + niceDate(state.guard.review) + ". We stop or change if " + stopSignal(state.guard.stop) + ".");
+    lines.push("Questions? Reply by " + niceDate(daysFromToday(1)) + " 18:00.");
     return lines.join("\n");
   }
 
@@ -1040,8 +1148,9 @@
     box.innerHTML = `
       <div class="chat-bubble"><pre id="card-text">${esc(cardText(result))}</pre></div>
       <div class="copy-row">
-        <button type="button" class="primary" id="copy-btn">Copy message</button>
+        <button type="button" class="primary" id="copy-btn">Copy card</button>
         <span id="copy-status" class="copy-status" role="status"></span>
+        <button type="button" class="secondary" id="card-new">New decision</button>
       </div>`;
   }
 
@@ -1073,12 +1182,20 @@
     return ok;
   }
 
+  let copiedTimer = null;
+
   $("#card-box").addEventListener("click", async (event) => {
-    if (!event.target.closest("#copy-btn")) return;
+    if (event.target.closest("#card-new")) {
+      startNew();
+      return;
+    }
+    const button = event.target.closest("#copy-btn");
+    if (!button) return;
     const ok = await copyText($("#card-text").textContent);
-    $("#copy-status").textContent = ok
-      ? "Copied. Now paste it into your group chat."
-      : "Could not copy. Please select the text and copy it.";
+    button.textContent = ok ? "Copied!" : "Copy card";
+    $("#copy-status").textContent = ok ? "" : "Could not copy. Please select the text and copy it.";
+    clearTimeout(copiedTimer);
+    if (ok) copiedTimer = setTimeout(() => { button.textContent = "Copy card"; }, 2000);
   });
 
   /* ---------- Moving between steps ---------- */
@@ -1100,6 +1217,12 @@
     // Results stay hidden until everyone has scored and the devil's advocate has written.
     if (step > 2 && !resultsUnlocked()) {
       showStep(2, moveFocus);
+      return;
+    }
+    // The decision card needs a review date and a stop signal first.
+    if (step > 3 && !validateGuard().ok) {
+      showStep(3, false); // also fills in the default review date if it is empty
+      showGuardErrors(validateGuard(), moveFocus);
       return;
     }
     showStep(step, moveFocus);
@@ -1142,20 +1265,33 @@
     if (target) goTo(Number(target.dataset.go || target.dataset.step));
   });
 
+  // True when the browser holds the user's own work (not the example, not an empty form).
+  function hasOwnData() {
+    if (state.isExample) return false;
+    const named = (list) => list.some((x) => clean(x.name));
+    return Boolean(clean(state.question) || named(state.options) || named(state.criteria) ||
+      named(state.members) || Object.keys(state.scores).length ||
+      RULE_PARTS.some((k) => clean(state.rule[k])));
+  }
+
   function startNew() {
-    if (!window.confirm("Start a new decision? This deletes the data in this browser.")) return;
+    if (hasOwnData() && !window.confirm("Start a new decision? This deletes the data in this browser.")) return;
     state = emptyState();
     showStep(0);
+  }
+
+  // The example opens on a finished Result, with warnings.
+  function loadExample() {
+    if (hasOwnData() && !window.confirm("Load the example? This replaces the data in this browser.")) return;
+    state = exampleState();
+    goTo(3);
   }
 
   $("#btn-new").addEventListener("click", startNew);
   $("#btn-banner-new").addEventListener("click", startNew);
 
-  $("#btn-example").addEventListener("click", () => {
-    if (!window.confirm("Load the example? This replaces the data in this browser.")) return;
-    state = exampleState();
-    showStep(0);
-  });
+  $("#btn-example").addEventListener("click", loadExample);
+  $("#load-example").addEventListener("click", loadExample);
 
   /* ---------- Start ---------- */
 
