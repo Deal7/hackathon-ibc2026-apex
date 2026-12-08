@@ -29,6 +29,13 @@
     </div>
   </header>
 
+  <div class="wrap">
+    <div class="mode-bar" role="group" aria-label="Mode">
+      <button type="button" class="mode-btn" data-mode="decide" aria-pressed="true">I got feedback</button>
+      <button type="button" class="mode-btn" data-mode="give" aria-pressed="false">I'm giving feedback</button>
+    </div>
+  </div>
+
   <nav class="wrap steps" aria-label="Steps">
     <ol>
       <li><button type="button" class="step-btn" data-step="1"><span class="step-num">1</span><span>Frame</span></button></li>
@@ -38,7 +45,7 @@
     </ol>
   </nav>
 
-  <main class="wrap">
+  <main class="wrap" id="decide-mode">
     <div id="example-banner" class="banner" hidden>
       <span class="tag">Example data</span>
       <span class="banner-text">This team and these scores are invented. They show how FairCall works.</span>
@@ -166,10 +173,54 @@
     </section>
   </main>
 
+  <!-- "I'm giving feedback": the zero-text feedback card -->
+  <section id="give-mode" class="wrap screen" aria-labelledby="give-title" hidden>
+    <h2 id="give-title">Tap, don't type</h2>
+    <p class="intro">Give feedback with taps only. FairCall turns it into a SMART goal for the junior.</p>
+    <p class="tip">Why tap, not type: words get lost across borders; taps can't be misread.</p>
+
+    <div class="card">
+      <h3>1. Verdict</h3>
+      <div class="chips" data-field="verdict" role="radiogroup" aria-label="Verdict"></div>
+      <p id="fb-ship" class="ship-msg" hidden>✅ Ship it. Nothing to change.</p>
+    </div>
+
+    <div class="card fb-more">
+      <h3>2. Priority</h3>
+      <div class="chips" data-field="priority" role="radiogroup" aria-label="Priority"></div>
+    </div>
+
+    <div class="card fb-more">
+      <h3>3. Target</h3>
+      <p class="sub-label">What?</p>
+      <div class="chips" data-field="what" role="radiogroup" aria-label="What"></div>
+      <label class="sub-label" for="fb-where">Where exactly?</label>
+      <input id="fb-where" type="text" maxlength="40" autocomplete="off" placeholder="e.g. slide 3">
+      <p class="sub-label">Deadline</p>
+      <div class="chips" data-field="day" role="radiogroup" aria-label="Deadline day"></div>
+      <div class="chips" data-field="time" role="radiogroup" aria-label="Deadline time"></div>
+    </div>
+
+    <div class="card">
+      <h3>SMART goal for the junior <span id="smart-score" class="smart-score"></span></h3>
+      <div id="smart-tiles" class="smart-tiles"></div>
+    </div>
+
+    <div class="card">
+      <h3>Card to send</h3>
+      <pre id="fb-card" class="fb-card"></pre>
+      <div class="copy-row">
+        <button type="button" class="primary" id="fb-copy" disabled>Copy card</button>
+        <span id="fb-hint" class="hint" role="status"></span>
+      </div>
+    </div>
+  </section>
+
   <footer class="wrap footer">
     <p>FairCall v1. Your data is saved only in this browser. Nothing is sent over the internet.</p>
   </footer>
 
   <script src="app.js"></script>
+  <script src="feedback.js"></script>
 </body>
 </html>

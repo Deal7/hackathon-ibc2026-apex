@@ -815,3 +815,177 @@ input[type="text"].invalid {
     font-size: 12px;
   }
 }
+
+/* ---------- Mode switch: "I got feedback" / "I'm giving feedback" ---------- */
+
+.mode-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #e2e6f0;
+}
+
+.mode-btn {
+  min-height: 44px;
+  padding: 8px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.mode-btn[aria-pressed="true"] {
+  background: #fff;
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+/* ---------- Tap chips ---------- */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.chip {
+  position: relative;
+  display: block;
+}
+
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--field);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.chip:hover span { border-color: var(--accent); }
+
+.chip input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.chip input:focus-visible + span {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+.sub-label {
+  display: block;
+  margin-top: 14px;
+  font-weight: 700;
+}
+
+#fb-where { margin-top: 8px; }
+
+/* ---------- SMART tiles and the card ---------- */
+
+.smart-score {
+  float: right;
+  color: var(--win);
+}
+
+.smart-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.smart-tile {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7f8fb;
+}
+
+.smart-tile b {
+  color: var(--muted);
+  font-size: 22px;
+}
+
+.smart-tile.ok {
+  border-color: var(--win-line);
+  background: var(--win-soft);
+}
+
+.smart-tile.ok b { color: var(--win); }
+
+.smart-tile.warn {
+  border-color: var(--warn-line);
+  background: var(--warn-soft);
+}
+
+.smart-tile.warn b { color: var(--warn-text); }
+
+.smart-name {
+  margin-left: 6px;
+  font-weight: 700;
+}
+
+.smart-tile p {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.smart-tile small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.ship-msg {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--win-line);
+  border-radius: 12px;
+  background: var(--win-soft);
+  color: var(--win);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.fb-card {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f7f8fb;
+  font-family: inherit;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.primary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .smart-tiles { grid-template-columns: 1fr; }
+}
