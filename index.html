@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FairCall – one big team decision, made fair</title>
+  <meta name="description" content="FairCall helps a small team make one big decision together with a simple decision matrix.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233b5bdb'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7v17M9 10h14M12 24h8M9 10l-3 6a3 3 0 0 0 6 0zM23 10l-3 6a3 3 0 0 0 6 0z'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 4v16M6 7h12M9 20h6M6 7l-3 6a3 3 0 0 0 6 0zM18 7l-3 6a3 3 0 0 0 6 0z"/>
+          </svg>
+        </span>
+        <div>
+          <h1 class="brand-name">FairCall</h1>
+          <p class="tagline">One team. One decision. Every voice counts.</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="link-btn" id="btn-example">Example</button>
+        <button type="button" class="link-btn" id="btn-new">New decision</button>
+      </div>
+    </div>
+  </header>
+
+  <nav class="wrap steps" aria-label="Steps">
+    <ol>
+      <li><button type="button" class="step-btn" data-step="1"><span class="step-num">1</span><span>Frame</span></button></li>
+      <li><button type="button" class="step-btn" data-step="2"><span class="step-num">2</span><span>Score</span></button></li>
+      <li><button type="button" class="step-btn" data-step="3"><span class="step-num">3</span><span>Result</span></button></li>
+      <li><button type="button" class="step-btn" data-step="4"><span class="step-num">4</span><span>Card</span></button></li>
+    </ol>
+  </nav>
+
+  <main class="wrap">
+    <div id="example-banner" class="banner" hidden>
+      <span class="tag">Example data</span>
+      <span class="banner-text">This team and these scores are invented. They show how FairCall works.</span>
+      <button type="button" class="banner-btn" id="btn-banner-new">Start my own decision</button>
+    </div>
+
+    <!-- Step 1: Frame the decision -->
+    <section id="screen-1" class="screen" aria-labelledby="title-1">
+      <h2 id="title-1" tabindex="-1">Step 1. Frame the decision</h2>
+      <p class="intro">Write the question. Add the options. Choose what matters. Add your team.</p>
+
+      <div class="card">
+        <label class="field-label" for="question">The question</label>
+        <p class="hint" id="question-hint">What does your team need to decide?</p>
+        <input id="question" type="text" maxlength="120" autocomplete="off" placeholder="Write your question here" aria-describedby="question-hint">
+      </div>
+
+      <div class="card">
+        <h3>Options</h3>
+        <p class="hint">What can you choose from? Add 2 to 6 options.</p>
+        <div id="options-list" class="list"></div>
+        <button type="button" class="add-btn" id="add-options" data-add="options">+ Add option</button>
+      </div>
+
+      <div class="card">
+        <h3>Criteria</h3>
+        <p class="hint">What matters for this choice? Give each criterion a weight.</p>
+        <ul class="weight-key">
+          <li><b>1</b> a little important</li>
+          <li><b>2</b> important</li>
+          <li><b>3</b> very important</li>
+        </ul>
+        <div class="list-head" aria-hidden="true"><span>Weight</span></div>
+        <div id="criteria-list" class="list"></div>
+        <button type="button" class="add-btn" id="add-criteria" data-add="criteria">+ Add criterion</button>
+      </div>
+
+      <div class="card">
+        <h3>Team</h3>
+        <p class="hint">Who decides? Add 2 to 8 people. Every person's scores count the same.</p>
+        <div id="members-list" class="list"></div>
+        <button type="button" class="add-btn" id="add-members" data-add="members">+ Add person</button>
+      </div>
+
+      <div id="frame-errors" class="errors" role="alert" hidden></div>
+
+      <div class="nav-row">
+        <span></span>
+        <button type="button" class="primary" data-go="2">Next: Score →</button>
+      </div>
+    </section>
+
+    <!-- Step 2: Score -->
+    <section id="screen-2" class="screen" aria-labelledby="title-2" hidden>
+      <h2 id="title-2" tabindex="-1">Step 2. Score</h2>
+      <p class="intro">Each person scores every option from 1 to 5, one criterion at a time.</p>
+
+      <ol class="scale-legend" aria-label="What the scores mean">
+        <li><b>1</b>very bad</li>
+        <li><b>2</b>bad</li>
+        <li><b>3</b>OK</li>
+        <li><b>4</b>good</li>
+        <li><b>5</b>very good</li>
+      </ol>
+      <p class="hint">A high score always means “good for our team”. Example: if an option is cheap, give it a high score for Cost.</p>
+
+      <div class="tip">
+        <p><strong>Fair play:</strong> Score alone first. Do not look at other people's scores. Then the loudest voice does not decide.</p>
+        <p>Not in the same room? Ask each person to send you their scores in a private message.</p>
+      </div>
+
+      <div class="card" id="who">
+        <h3 id="who-title">Who is scoring?</h3>
+        <div id="member-tabs" class="member-tabs" role="group" aria-labelledby="who-title"></div>
+      </div>
+
+      <div class="scoring-head">
+        <h3>Now scoring: <span id="scoring-name"></span></h3>
+        <p id="scoring-progress" class="muted"></p>
+      </div>
+      <div id="score-form"></div>
+
+      <div class="nav-row">
+        <button type="button" class="secondary" data-go="1">← Back</button>
+        <button type="button" class="primary" id="score-next">See the result →</button>
+      </div>
+    </section>
+
+    <!-- Step 3: Result -->
+    <section id="screen-3" class="screen" aria-labelledby="title-3" hidden>
+      <h2 id="title-3" tabindex="-1">Step 3. Result</h2>
+      <p class="intro">Each number is the team's average score. The highest weighted score wins.</p>
+
+      <div id="result-warning" class="warning" hidden></div>
+      <div id="winner-box"></div>
+
+      <div class="card">
+        <h3 id="matrix-title">Decision matrix</h3>
+        <div class="table-wrap">
+          <table id="matrix" class="matrix" aria-labelledby="matrix-title"></table>
+        </div>
+        <div class="formula">
+          <h4>How the weighted score works</h4>
+          <p class="formula-main">Weighted score = Σ(average score × weight) ÷ Σ weights</p>
+          <p class="hint">Σ means “add up”. Multiply each average by its weight. Add the results. Divide by the sum of the weights. Numbers are rounded to 2 decimals.</p>
+          <ul id="workings" class="workings"></ul>
+        </div>
+      </div>
+
+      <div class="nav-row">
+        <button type="button" class="secondary" data-go="2">← Back</button>
+        <button type="button" class="primary" data-go="4">Next: Decision card →</button>
+      </div>
+    </section>
+
+    <!-- Step 4: Decision card -->
+    <section id="screen-4" class="screen" aria-labelledby="title-4" hidden>
+      <h2 id="title-4" tabindex="-1">Step 4. Decision card</h2>
+      <p class="intro">Copy this message. Paste it into your group chat.</p>
+      <div id="card-box"></div>
+      <div class="nav-row">
+        <button type="button" class="secondary" data-go="3">← Back</button>
+        <span></span>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>FairCall v1. Your data is saved only in this browser. Nothing is sent over the internet.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
