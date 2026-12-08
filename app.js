@@ -14,6 +14,9 @@
     members: { one: "person", label: "Person" },
   };
   const WEIGHT_WORDS = { 1: "a little important", 2: "important", 3: "very important" };
+  const KINDS = ["routine", "new"];
+  const KNOWLEDGE = ["certainty", "risk", "uncertainty"];
+  const TEST_TIP = "🧪 Start with a small, reversible test, not the full plan.";
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -51,9 +54,9 @@
 
   function exampleState() {
     const options = [
-      { id: "o1", name: "Latvia" },
-      { id: "o2", name: "Poland" },
-      { id: "o3", name: "Germany" },
+      { id: "o1", name: "Latvia", chance: 70 },
+      { id: "o2", name: "Poland", chance: 50 },
+      { id: "o3", name: "Germany", chance: 30 },
     ];
     const criteria = [
       { id: "c1", name: "Cost", weight: 3 },
@@ -79,12 +82,15 @@
 
     return {
       isExample: true,
+      kind: "new",
+      knowledge: "risk",
+      rule: { who: "", what: "", when: "" },
       question: "Which country do we launch in first?",
       options,
       criteria,
       members,
       scores,
-      step: 1,
+      step: 0,
       activeMember: members[0].id,
       devil: null,
     };
@@ -93,18 +99,22 @@
   function newItem(kind) {
     const item = { id: uid(kind.charAt(0)), name: "" };
     if (kind === "criteria") item.weight = 2;
+    if (kind === "options") item.chance = 50;
     return item;
   }
 
   function emptyState() {
     return {
       isExample: false,
+      kind: null,
+      knowledge: null,
+      rule: { who: "", what: "", when: "" },
       question: "",
       options: [newItem("options"), newItem("options")],
       criteria: [newItem("criteria")],
       members: [newItem("members"), newItem("members"), newItem("members")],
       scores: {},
-      step: 1,
+      step: 0,
       activeMember: null,
       devil: null,
     };
@@ -123,11 +133,36 @@
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (isValidState(saved)) return saved;
+      if (isValidState(saved)) {
+        // The old example had no decision type: load the new example instead.
+        if (!("kind" in saved) && saved.isExample) return exampleState();
+        return upgrade(saved);
+      }
     } catch (err) {
       // No saved data, or the browser blocks storage. Use the example.
     }
     return exampleState();
+  }
+
+  // Fill in fields that older saved data does not have.
+  function upgrade(s) {
+    const old = !("kind" in s);
+    if (!KINDS.includes(s.kind)) s.kind = old ? "new" : null;
+    if (!KNOWLEDGE.includes(s.knowledge)) s.knowledge = old ? "certainty" : null;
+    const rule = s.rule && typeof s.rule === "object" ? s.rule : {};
+    s.rule = { who: String(rule.who || ""), what: String(rule.what || ""), when: String(rule.when || "") };
+    s.options.forEach((o) => {
+      if (!Number.isInteger(o.chance) || o.chance < 10 || o.chance > 90) o.chance = 50;
+    });
+    return s;
+  }
+
+  function typeReady() {
+    return state.kind === "new" && KNOWLEDGE.includes(state.knowledge);
+  }
+
+  function isRisk() {
+    return state.kind === "new" && state.knowledge === "risk";
   }
 
   function save() {
@@ -200,6 +235,7 @@
   function computeResult(members = state.members) {
     const criteria = state.criteria;
     const totalWeight = criteria.reduce((sum, c) => sum + c.weight, 0);
+    const risk = isRisk();
 
     const rows = state.options.map((option) => {
       const cells = criteria.map((c) => {
@@ -218,24 +254,111 @@
       const complete = cells.every((cell) => cell.avg !== null);
       const weightedSum = complete ? cells.reduce((sum, cell, i) => sum + cell.avg * criteria[i].weight, 0) : null;
       const score = complete ? Math.round(weightedSum / totalWeight) : null;
-      return { option, cells, weightedSum, score, complete, rank: null };
+      // Risk: expected value = weighted score × chance (chance in %, so ÷ 100).
+      const chance = risk ? option.chance : null;
+      const ev = complete && risk ? Math.round((score * option.chance) / 100) : null;
+      const value = risk ? ev : score; // what decides the winner
+      return { option, cells, weightedSum, score, chance, ev, value, complete, rank: null };
     });
 
     const ready = rows.every((row) => row.complete);
-    const ranked = rows.filter((row) => row.complete).sort((a, b) => b.score - a.score);
-    ranked.forEach((row) => { row.rank = 1 + ranked.filter((other) => other.score > row.score).length; });
+    const ranked = rows.filter((row) => row.complete).sort((a, b) => b.value - a.value);
+    ranked.forEach((row) => { row.rank = 1 + ranked.filter((other) => other.value > row.value).length; });
     const winners = ready ? ranked.filter((row) => row.rank === 1) : [];
     const unfinished = members
       .map((member) => Object.assign({ member }, progress(member)))
       .filter((p) => !p.finished);
 
-    return { rows, ranked, winners, ready, totalWeight, unfinished };
+    return { rows, ranked, winners, ready, totalWeight, unfinished, risk };
   }
 
-  /* ---------- Step 1: Frame the decision ---------- */
+  /* ---------- Step 1: What kind of decision is this? ---------- */
+
+  const RULE_PARTS = ["who", "what", "when"];
+
+  function renderType() {
+    $$('#screen-0 input[name="kind"]').forEach((r) => { r.checked = r.value === state.kind; });
+    $$('#screen-0 input[name="knowledge"]').forEach((r) => { r.checked = r.value === state.knowledge; });
+    $("#routine-box").hidden = state.kind !== "routine";
+    $("#know-box").hidden = state.kind !== "new";
+    // Routine decisions stop here: no "Next" button.
+    $("#type-nav").hidden = state.kind !== "new";
+    $("#type-next").disabled = !typeReady();
+    RULE_PARTS.forEach((k) => {
+      const input = $("#rule-" + k);
+      if (input.value !== state.rule[k]) input.value = state.rule[k];
+    });
+    renderRule();
+    renderKnowNote();
+    updateStepNav();
+  }
+
+  function rulePart(key) {
+    return clean(state.rule[key]).replace(/[.!]+$/, "") || "[" + key + "]";
+  }
+
+  function ruleText() {
+    return "From now on, " + rulePart("who") + " decides " + rulePart("what") + " by " + rulePart("when") + ".";
+  }
+
+  function renderRule() {
+    $("#rule-text").textContent = ruleText();
+    $("#rule-copy").disabled = !RULE_PARTS.every((k) => clean(state.rule[k]));
+    $("#rule-status").textContent = "";
+  }
+
+  function renderKnowNote() {
+    const note = $("#know-note");
+    const k = state.knowledge;
+    note.hidden = !KNOWLEDGE.includes(k);
+    note.classList.toggle("test", k === "uncertainty");
+    if (k === "certainty") {
+      note.textContent = "FairCall picks the option with the highest weighted score.";
+    } else if (k === "risk") {
+      note.textContent = "Next, give each option a “Chance it works” from 10% to 90%. " +
+        "FairCall picks the highest expected value = weighted score × chance.";
+    } else if (k === "uncertainty") {
+      note.innerHTML = "<strong>" + esc(TEST_TIP) + "</strong><br>FairCall still shows which option your team likes most. Test that one first.";
+    }
+  }
+
+  // Later steps are locked until the decision is "new and big" and the knowledge level is chosen.
+  function updateStepNav() {
+    const ready = typeReady();
+    $$(".step-btn").forEach((btn) => { btn.disabled = Number(btn.dataset.step) > 0 && !ready; });
+  }
+
+  const screen0 = $("#screen-0");
+
+  screen0.addEventListener("change", (event) => {
+    const el = event.target;
+    if (el.name === "kind" && KINDS.includes(el.value)) state.kind = el.value;
+    else if (el.name === "knowledge" && KNOWLEDGE.includes(el.value)) state.knowledge = el.value;
+    else return;
+    save();
+    renderType();
+  });
+
+  screen0.addEventListener("input", (event) => {
+    const key = event.target.id.replace("rule-", "");
+    if (!event.target.classList.contains("rule-input") || !RULE_PARTS.includes(key)) return;
+    state.rule[key] = event.target.value;
+    save();
+    renderRule();
+  });
+
+  $("#rule-copy").addEventListener("click", async () => {
+    const ok = await copyText(ruleText());
+    $("#rule-status").textContent = ok
+      ? "Copied. Paste it into your group chat."
+      : "Could not copy. Please select the text and copy it.";
+  });
+
+  /* ---------- Step 2: Frame the decision ---------- */
 
   function renderFrame() {
     $("#question").value = state.question;
+    $("#chance-hint").hidden = !isRisk();
     ["options", "criteria", "members"].forEach(renderList);
   }
 
@@ -257,7 +380,7 @@
             <span>${w}</span>
           </label>`).join("")}
       </div>`;
-    return `
+    const row = `
       <div class="row">
         <input type="text" class="name-input" data-kind="${kind}" data-id="${item.id}"
           value="${esc(item.name)}" placeholder="${words.label} ${n}" aria-label="${words.label} ${n}"
@@ -265,6 +388,15 @@
         ${weight}
         <button type="button" class="icon-btn" data-remove="${kind}" data-id="${item.id}"
           aria-label="Remove ${words.one} ${n}" title="Remove"${canRemove ? "" : " disabled"}>×</button>
+      </div>`;
+    if (kind !== "options" || !isRisk()) return row;
+    return `<div class="row-group">${row}
+        <label class="chance-row">
+          <span>Chance it works</span>
+          <input type="range" min="10" max="90" step="5" value="${item.chance}" data-chance="${item.id}"
+            aria-label="Chance that option ${n} works">
+          <output id="chance-${item.id}">${item.chance}%</output>
+        </label>
       </div>`;
   }
 
@@ -375,6 +507,11 @@
       const item = state[el.dataset.kind].find((x) => x.id === el.dataset.id);
       if (!item) return;
       item.name = el.value;
+    } else if (el.dataset.chance) {
+      const option = state.options.find((o) => o.id === el.dataset.chance);
+      if (!option) return;
+      option.chance = Math.min(90, Math.max(10, Number(el.value)));
+      $("#chance-" + option.id).textContent = option.chance + "%";
     } else {
       return;
     }
@@ -399,7 +536,7 @@
     if (add) addItem(add.dataset.add);
   });
 
-  /* ---------- Step 2: Score (blind, one person at a time) ---------- */
+  /* ---------- Step 3: Score (blind, one person at a time) ---------- */
 
   let voteView = "status"; // "status" | "form" | "devil"
   let pass = null; // who the phone is being passed to
@@ -672,7 +809,7 @@
     else goTo(3);
   });
 
-  /* ---------- Step 3: Result ---------- */
+  /* ---------- Step 4: Result ---------- */
 
   function renderResult() {
     const result = computeResult();
@@ -694,11 +831,16 @@
       warning.hidden = true;
     }
 
+    $("#result-intro").textContent = result.risk
+      ? "Each number is the team's average score. Expected value = weighted score × chance. The highest expected value wins."
+      : "Each number is the team's average score. The highest weighted score wins.";
     $("#winner-box").innerHTML = winnerHtml(result);
+    $("#type-note").innerHTML = state.knowledge === "uncertainty" ? `<p class="test-tip">${esc(TEST_TIP)}</p>` : "";
     $("#fair-warnings").innerHTML = fairnessWarnings(result).map((w) => `<p class="fair-warning">${esc(w)}</p>`).join("");
     $("#devil-note").innerHTML = devilNoteHtml();
     $("#voice-hint").textContent = "Each bar is one person's own weighted score (1 to 5). Every person counts the same: 1/" +
-      state.members.length + " of the result.";
+      state.members.length + " of the result." +
+      (result.risk ? " The winner is the highest expected value (weighted score × chance)." : "");
     $("#voice-bars").innerHTML = voiceBarsHtml(result);
 
     // The matrix: criteria in rows, options in columns, weighted score at the bottom.
@@ -710,9 +852,16 @@
       `<th scope="row">${esc(clean(c.name))}<span class="th-sub">weight ${c.weight}</span></th>` +
       result.rows.map((row) => `<td${winClass(row)}>${row.cells[i].avg === null ? "–" : fmt(row.cells[i].avg)}</td>`).join("") +
       "</tr>").join("") + "</tbody>";
-    const foot = '<tfoot><tr><th scope="row">Weighted score</th>' +
+    let foot = '<tfoot><tr><th scope="row">Weighted score</th>' +
       result.rows.map((row) => `<td${winClass(row)}>${row.score === null ? "–" : fmt(row.score)}</td>`).join("") +
-      "</tr></tfoot>";
+      "</tr>";
+    if (result.risk) {
+      foot += '<tr class="chance-tr"><th scope="row">Chance</th>' +
+        result.rows.map((row) => `<td${winClass(row)}>${row.chance}%</td>`).join("") + "</tr>" +
+        '<tr><th scope="row">Expected value<span class="th-sub">score × chance</span></th>' +
+        result.rows.map((row) => `<td${winClass(row)}>${row.ev === null ? "–" : fmt(row.ev)}</td>`).join("") + "</tr>";
+    }
+    foot += "</tfoot>";
     $("#matrix").innerHTML = head + body + foot;
 
     // The formula again, with the real numbers for each option
@@ -724,6 +873,12 @@
       return `<li${winClass(row)}><strong>${esc(clean(row.option.name))}</strong> = (${terms}) ÷ <span class="nowrap">(${weights})</span> = ` +
         `<span class="nowrap">${fmt(row.weightedSum)} ÷ ${result.totalWeight}</span> = <strong>${fmt(row.score)}</strong></li>`;
     }).join("");
+
+    // Risk: expected value = weighted score × chance, with the real numbers
+    $("#ev-formula").hidden = !result.risk;
+    $("#ev-workings").innerHTML = !result.risk ? "" : result.rows.filter((row) => row.complete).map((row) =>
+      `<li${winClass(row)}><strong>${esc(clean(row.option.name))}</strong> = ` +
+      `<span class="nowrap">${fmt(row.score)} × ${row.chance}%</span> = <strong>${fmt(row.ev)}</strong></li>`).join("");
   }
 
   // Warnings appear only when they are true.
@@ -753,7 +908,7 @@
     // Close call: the top two are within 5%.
     const first = result.ranked[0];
     const second = result.ranked[1];
-    if (first && second && first.score > 0 && (first.score - second.score) / first.score <= 0.05) {
+    if (first && second && first.value > 0 && (first.value - second.value) / first.value <= 0.05) {
       list.push("⚖️ Too close to call. Add a criterion or collect more evidence.");
     }
     return list;
@@ -801,7 +956,7 @@
       return `<div class="result-box tie">
         <p class="result-label">It's a tie</p>
         <p class="result-name">${esc(joinNames(top.map((row) => clean(row.option.name))))}</p>
-        <p class="result-score">${fmt(top[0].score)} out of 5 each</p>
+        <p class="result-score">${result.risk ? "Expected value " + fmt(top[0].ev) : fmt(top[0].score) + " out of 5"} each</p>
         <p class="result-note">Talk together and choose one of them.</p>
       </div>`;
     }
@@ -809,12 +964,14 @@
     return `<div class="result-box win">
       <p class="result-label">Winner</p>
       <p class="result-name">${esc(clean(top[0].option.name))}</p>
-      <p class="result-score">${fmt(top[0].score)} out of 5</p>
-      ${second ? `<p class="result-note">Second: ${esc(clean(second.option.name))} with ${fmt(second.score)}.</p>` : ""}
+      <p class="result-score">${result.risk
+        ? `Expected value ${fmt(top[0].ev)} <span class="nowrap">(${fmt(top[0].score)} × ${top[0].chance}% chance)</span>`
+        : fmt(top[0].score) + " out of 5"}</p>
+      ${second ? `<p class="result-note">Second: ${esc(clean(second.option.name))} with ${fmt(second.value)}.</p>` : ""}
     </div>`;
   }
 
-  /* ---------- Step 4: Decision card ---------- */
+  /* ---------- Step 5: Decision card ---------- */
 
   function cardText(result) {
     const count = state.members.length;
@@ -824,15 +981,25 @@
     lines.push("Question: " + clean(state.question));
     if (result.winners.length > 1) {
       const names = joinNames(result.winners.map((row) => clean(row.option.name)));
-      lines.push("Result: a tie between " + names + " (" + fmt(result.winners[0].score) + " each).");
+      lines.push("Result: a tie between " + names + " (" + (result.risk ? "expected value " : "") +
+        fmt(result.winners[0].value) + " each).");
       lines.push("Next step: let's talk and choose one of them.");
     } else {
       const w = result.winners[0];
-      lines.push("Our choice: " + clean(w.option.name) + " (" + fmt(w.score) + " out of 5)");
+      lines.push("Our choice: " + clean(w.option.name) + (result.risk
+        ? " (expected value " + fmt(w.ev) + " = " + fmt(w.score) + " × " + w.chance + "% chance)"
+        : " (" + fmt(w.score) + " out of 5)"));
     }
     lines.push("", "All options:");
-    result.ranked.forEach((row) => lines.push(row.rank + ". " + clean(row.option.name) + " – " + fmt(row.score)));
+    result.ranked.forEach((row) => lines.push(row.rank + ". " + clean(row.option.name) + " – " + (result.risk
+      ? "expected value " + fmt(row.ev) + " (" + fmt(row.score) + " × " + row.chance + "%)"
+      : fmt(row.score))));
     lines.push("", "How we decided:");
+    lines.push("- Type: a new and big decision (nonprogrammed). " + {
+      certainty: "We know what will happen, so the highest weighted score wins.",
+      risk: "We can estimate the chances, so the highest expected value (weighted score × chance) wins.",
+      uncertainty: "We can't estimate the chances.",
+    }[state.knowledge]);
     if (result.unfinished.length === 0) {
       lines.push(count === 2
         ? "- Both of us scored every option from 1 to 5."
@@ -854,6 +1021,7 @@
     }
     const warnings = fairnessWarnings(result);
     if (warnings.length) lines.push("", ...warnings);
+    if (state.knowledge === "uncertainty") lines.push("", TEST_TIP);
     lines.push("", "Do you see a problem? Please write it here. Every voice counts.");
     return lines.join("\n");
   }
@@ -916,6 +1084,11 @@
   /* ---------- Moving between steps ---------- */
 
   function goTo(step, moveFocus = true) {
+    // Routine decisions stop at step 1; new ones need "How much do we know?" first.
+    if (step > 0 && !typeReady()) {
+      showStep(0, moveFocus);
+      return;
+    }
     if (step > 1) {
       const check = validateFrame();
       if (!check.ok) {
@@ -934,7 +1107,7 @@
 
   function showStep(step, moveFocus = true) {
     state.step = step;
-    [1, 2, 3, 4].forEach((n) => { $("#screen-" + n).hidden = n !== step; });
+    [0, 1, 2, 3, 4].forEach((n) => { $("#screen-" + n).hidden = n !== step; });
     $$(".step-btn").forEach((btn) => {
       const current = Number(btn.dataset.step) === step;
       btn.classList.toggle("current", current);
@@ -942,7 +1115,9 @@
       else btn.removeAttribute("aria-current");
     });
     $("#example-banner").hidden = !state.isExample;
+    updateStepNav();
 
+    if (step === 0) renderType();
     if (step === 1) {
       renderFrame();
       showFrameErrors({ ok: true }, false);
@@ -970,8 +1145,7 @@
   function startNew() {
     if (!window.confirm("Start a new decision? This deletes the data in this browser.")) return;
     state = emptyState();
-    showStep(1);
-    $("#question").focus();
+    showStep(0);
   }
 
   $("#btn-new").addEventListener("click", startNew);
@@ -980,10 +1154,10 @@
   $("#btn-example").addEventListener("click", () => {
     if (!window.confirm("Load the example? This replaces the data in this browser.")) return;
     state = exampleState();
-    showStep(1);
+    showStep(0);
   });
 
   /* ---------- Start ---------- */
 
-  goTo([1, 2, 3, 4].includes(state.step) ? state.step : 1, false);
+  goTo([0, 1, 2, 3, 4].includes(state.step) ? state.step : 0, false);
 })();

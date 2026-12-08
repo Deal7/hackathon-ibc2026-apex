@@ -135,7 +135,7 @@ h2:focus { outline: none; }
 
 .steps ol {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 6px;
   margin: 16px 0 0;
   padding: 0;
@@ -1149,4 +1149,129 @@ body.locked { overflow: hidden; }
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* ---------- Step 1: kind of decision ---------- */
+
+.step-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.step-btn:disabled:hover { border-color: var(--line); }
+
+.choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.choice {
+  position: relative;
+  display: block;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice > span {
+  display: block;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.choice b { font-size: 17px; }
+
+.choice small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.choice:hover > span { border-color: var(--accent); }
+
+.choice input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.choice input:checked + span b { color: var(--accent); }
+
+.choice input:focus-visible + span {
+  outline: 3px solid var(--accent-ring);
+  outline-offset: 2px;
+}
+
+.know-note {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  background: var(--accent-soft);
+  font-size: 15px;
+}
+
+.know-note.test,
+.test-tip {
+  border: 1px solid var(--warn-line);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+
+.test-tip {
+  margin: 10px 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.rule-input { margin-top: 6px; }
+
+/* ---------- Risk: chance sliders and expected value ---------- */
+
+.chance-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.chance-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.chance-row output {
+  min-width: 42px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.matrix tfoot tr.chance-tr th,
+.matrix tfoot tr.chance-tr td {
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#ev-formula {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
 }
