@@ -12,7 +12,7 @@ Big decisions happen in a group chat where the loudest voices win: in a six-pers
 
 ## What the app does
 
-- Main feature: A decision matrix you can see working. Each person scores every option from 1 to 5 on each criterion; the app shows weighted score = Σ(average score × weight) ÷ Σ weights, with the formula and the real numbers under the table, and highlights the winner.
+- Main feature: A fair decision matrix you can see working. First the team names the decision type (routine → agree a rule; new and big → certainty, risk or uncertainty). Each person scores every option from 1 to 5, alone and blind; the app shows weighted score = Σ(average score × weight) ÷ Σ weights with the real numbers, and under risk expected value = weighted score × chance. A devil's advocate, warnings (groupthink, one voice, close call) and a review date with a stop signal come before the decision card.
 - Second feature: "Tap, don't type" manager feedback card. The manager only taps a verdict, priority, what, where and deadline; the app turns the taps into a SMART goal and a card to copy and send to the junior.
 
 ## Live link
